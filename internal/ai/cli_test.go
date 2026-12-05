@@ -78,3 +78,29 @@ echo '{"result":"ok","is_error":false}'
 		t.Errorf("救済要約の引数: %q", fetch)
 	}
 }
+
+func TestCLIStructuredOutput(t *testing.T) {
+	// --json-schema が付いたときだけ structured_output を返す。result には独り言が続いている
+	c, _ := NewCLI(writeScript(t, `case "$*" in
+*'--json-schema {"type":"object"}'*) echo '{"result":"{\"indexes\":[0,2]} 念のため確認すると","structured_output":{"indexes":[0,2]},"is_error":false}' ;;
+*) echo '{"result":"{\"indexes\":[0,2]} 念のため確認すると","is_error":false}' ;;
+esac`), "")
+	resp, err := c.Complete(context.Background(), Request{Stage: "select", Prompt: "p", JSONSchema: map[string]any{"type": "object"}})
+	if err != nil || resp.Text != `{"indexes":[0,2]}` {
+		t.Errorf("構造化出力: %q %v", resp.Text, err)
+	}
+
+	c2, _ := NewCLI(writeScript(t, `echo '{"result":"選べませんでした","is_error":false}'`), "")
+	if _, err := c2.Complete(context.Background(), Request{Stage: "select", Prompt: "p", JSONSchema: map[string]any{"type": "object"}}); err == nil {
+		t.Error("structured_output がないのに成功扱いにした")
+	}
+}
+
+func writeScript(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\ncat >/dev/null\n"+body+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
