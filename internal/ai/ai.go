@@ -14,8 +14,8 @@ import (
 type Request struct {
 	Stage  string // select | summarize | summarize_fallback | overview（使用量集計用）
 	Prompt string
-	// JSONSchema が非nilなら構造化出力を要求する（APIは output_config.format、
-	// CLIはプロンプト中の出力形式指示に頼り、応答を寛容にパースする）
+	// JSONSchema が非nilなら構造化出力を要求する（APIは output_config.format、CLIは --json-schema、
+	// OpenAI互換は response_format。未対応のプロバイダもあるので、応答は寛容にパースする）
 	JSONSchema map[string]any
 	// AllowWebFetch が true のときだけClaudeにWebページ取得を許可する
 	// （信頼できない本文を含むプロンプトでは常にfalse）

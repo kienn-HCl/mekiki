@@ -45,12 +45,12 @@ func NewCLI(path, model string) (*CLI, error) {
 	return &CLI{path: path, model: model}, nil
 }
 
-// Name はログと再生ツールの応答キャッシュの鍵に使う。システムプロンプトを変えたら版を上げる。
+// Name はログと再生ツールの応答キャッシュの鍵に使う。システムプロンプトや出力の受け取り方を変えたら版を上げる。
 func (c *CLI) Name() string {
 	if c.model != "" {
-		return "cli/plain2:" + c.model
+		return "cli/plain3:" + c.model
 	}
-	return "cli/plain2"
+	return "cli/plain3"
 }
 
 func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
@@ -68,6 +68,13 @@ func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
 	} else {
 		args = append(args, "--system-prompt", fmt.Sprintf(plainSystemPrompt, time.Now().Format("2006-01-02")),
 			"--tools", "", "--strict-mcp-config")
+	}
+	if req.JSONSchema != nil {
+		schema, err := json.Marshal(req.JSONSchema)
+		if err != nil {
+			return Response{}, err
+		}
+		args = append(args, "--json-schema", string(schema))
 	}
 	cmd := exec.CommandContext(ctx, c.path, args...)
 	if !req.AllowWebFetch {
@@ -89,9 +96,10 @@ func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
 	}
 
 	var out struct {
-		Result  string `json:"result"`
-		IsError bool   `json:"is_error"`
-		Usage   *struct {
+		Result           string          `json:"result"`
+		StructuredOutput json.RawMessage `json:"structured_output"`
+		IsError          bool            `json:"is_error"`
+		Usage            *struct {
 			InputTokens              int64 `json:"input_tokens"`
 			OutputTokens             int64 `json:"output_tokens"`
 			CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
@@ -111,6 +119,13 @@ func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
 		return Response{}, fmt.Errorf("claudeがエラーを返却: %.500s", out.Result)
 	}
 	resp := Response{Text: strings.TrimSpace(out.Result)}
+	if req.JSONSchema != nil {
+		// スキーマに合う出力が得られないまま終わると structured_output が付かない
+		if len(out.StructuredOutput) == 0 {
+			return Response{}, fmt.Errorf("スキーマに合う出力が返りませんでした: %.500s", out.Result)
+		}
+		resp.Text = string(out.StructuredOutput)
+	}
 	if out.Usage != nil {
 		resp.Usage = &Usage{
 			Input:         out.Usage.InputTokens,
