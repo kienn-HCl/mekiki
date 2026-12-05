@@ -29,6 +29,14 @@ func TestLenientJSON(t *testing.T) {
 	if err := LenientJSON(text, &obj); err != nil || len(obj.Indexes) != 2 || obj.Indexes[0] != 396 {
 		t.Errorf("後書き付きJSON: %v %v", err, obj)
 	}
+	// 文字列の中にそのまま改行がある（JSONとしては不正）
+	var j struct {
+		Score int
+		Issue string
+	}
+	if err := LenientJSON("{\"score\": 3, \"issue\": \"前半は正しい。\n後半に推測がある。\"}", &j); err != nil || j.Score != 3 {
+		t.Errorf("文字列中の改行: %v %+v", err, j)
+	}
 	if err := LenientJSON("JSONなし", &arr); err == nil {
 		t.Error("JSONなしがエラーにならない")
 	}

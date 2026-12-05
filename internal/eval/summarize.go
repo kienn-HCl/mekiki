@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 
 	"github.com/kienn-HCl/mekiki/internal/ai"
@@ -39,6 +40,8 @@ var judgeSchema = map[string]any{
 	"required":             []string{"score", "issue"},
 	"additionalProperties": false,
 }
+
+var scoreRe = regexp.MustCompile(`"score"\s*:\s*([1-5])`)
 
 type judgement struct {
 	Score int    `json:"score"`
@@ -172,7 +175,13 @@ func (r *Runner) judge(ctx context.Context, b ai.Backend, effort, text, summary 
 	}
 	var j judgement
 	if err := ai.LenientJSON(resp.Text, &j); err != nil {
-		return j, err
+		// 理由の文に引用符をそのまま書くなどしてJSONとして読めなくても、点数だけは取り出す
+		m := scoreRe.FindStringSubmatch(resp.Text)
+		if m == nil {
+			return j, err
+		}
+		j.Score = int(m[1][0] - '0')
+		j.Issue = "（理由はJSONとして読めず省略）"
 	}
 	if j.Score < 1 || j.Score > 5 {
 		return j, fmt.Errorf("採点が範囲外: %d", j.Score)

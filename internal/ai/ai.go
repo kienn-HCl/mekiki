@@ -185,5 +185,9 @@ func LenientJSON(text string, v any) error {
 			return nil
 		}
 	}
+	// 文字列の中にそのまま改行を書いた応答（JSONとしては不正）もよくあるので、改行を空白にして読み直す
+	if flat := strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ").Replace(t); flat != t {
+		return LenientJSON(flat, v)
+	}
 	return fmt.Errorf("JSONとして解釈できません: %.200q", t)
 }
