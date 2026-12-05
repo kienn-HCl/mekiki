@@ -8,16 +8,24 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // ツール制限。-p（非対話）モードでは権限が必要なツールは自動拒否されるが、
 // 読み取り系は権限なしで動くため、信頼できない本文を渡す呼び出しでは明示的に塞ぐ。
 // WebFetchを使わせる場合は --allowedTools での明示が必須（ないと自動拒否される）。
 const (
-	contentDisallowedTools  = "WebFetch WebSearch Bash Read Glob Grep Edit Write"
 	fallbackAllowedTools    = "WebFetch"
 	fallbackDisallowedTools = "WebSearch Bash Read Glob Grep Edit Write"
 )
+
+// ツールを使わない呼び出し（選定・要約・まとめ）では、Claude Code の既定のシステムプロンプトと
+// 組み込みツール・MCPサーバを外し、この短い指示に置き換える。既定のプロンプトはコーディング支援向けの長い指示で、
+// 毎回の固定の入力になっていた。指示の中身はすべてユーザー側のプロンプトにあるので要らない。
+// 既定のプロンプトにあった今日の日付だけは、記事の新しさの判断に使うので入れる。
+// WebFetch を使う救済要約は、ツールの使い方の指示に頼るので既定のプロンプトのままにする。
+const plainSystemPrompt = "あなたは RSS リーダー mekiki の中で文章を処理する部品です。" +
+	"ユーザーのメッセージの指示に正確に従い、求められた出力だけを返してください。今日の日付は %s です。"
 
 // CLI は claude -p（Claude Code CLI）経由の呼び出し。サーバでログイン済みのClaude Codeを使う。
 type CLI struct {
@@ -35,11 +43,12 @@ func NewCLI(path, model string) (*CLI, error) {
 	return &CLI{path: path, model: model}, nil
 }
 
+// Name はログと再生ツールの応答キャッシュの鍵に使う。システムプロンプトを変えたら版を上げる。
 func (c *CLI) Name() string {
 	if c.model != "" {
-		return "cli:" + c.model
+		return "cli/plain1:" + c.model
 	}
-	return "cli"
+	return "cli/plain1"
 }
 
 func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
@@ -55,7 +64,8 @@ func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
 	if req.AllowWebFetch {
 		args = append(args, "--allowedTools", fallbackAllowedTools, "--disallowedTools", fallbackDisallowedTools)
 	} else {
-		args = append(args, "--disallowedTools", contentDisallowedTools)
+		args = append(args, "--system-prompt", fmt.Sprintf(plainSystemPrompt, time.Now().Format("2006-01-02")),
+			"--tools", "", "--strict-mcp-config")
 	}
 	cmd := exec.CommandContext(ctx, c.path, args...)
 	// プロンプトは必ずstdinで渡す。引数だと長い本文でLinuxの単一引数長上限（128KiB）を超える
@@ -82,6 +92,7 @@ func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
 			CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
 			CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
 		} `json:"usage"`
+		TotalCostUSD float64 `json:"total_cost_usd"`
 		// モデルごとの内訳。補助の処理で別のモデルが混ざることがあるので、出力の多いものを主なモデルとみなす
 		ModelUsage map[string]struct {
 			OutputTokens int64 `json:"outputTokens"`
@@ -102,6 +113,7 @@ func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
 			CacheRead:     out.Usage.CacheReadInputTokens,
 			CacheCreation: out.Usage.CacheCreationInputTokens,
 			Model:         c.model,
+			CostUSD:       out.TotalCostUSD,
 		}
 		var most int64 = -1
 		for name, m := range out.ModelUsage {

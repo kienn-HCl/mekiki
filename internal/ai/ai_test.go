@@ -66,3 +66,12 @@ func TestRunCost(t *testing.T) {
 		t.Error("単価不明のモデルを含むのに確定扱い")
 	}
 }
+
+func TestRunCostPrefersReportedCost(t *testing.T) {
+	tr := NewTracker()
+	// 単価表では Haiku の安い値になるが、経路が出した費用（Opus の分も含む）を使う
+	tr.Record("summarize_fallback", &Usage{Input: 1000, Output: 100, Model: "claude-haiku-5-5", CostUSD: 0.05})
+	if c, ok := RunCost(tr.JSON()); !ok || c != 0.05 {
+		t.Errorf("費用: %v %v", c, ok)
+	}
+}
