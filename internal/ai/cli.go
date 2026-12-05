@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ const (
 // 組み込みツール・MCPサーバを外し、この短い指示に置き換える。既定のプロンプトはコーディング支援向けの長い指示で、
 // 毎回の固定の入力になっていた。指示の中身はすべてユーザー側のプロンプトにあるので要らない。
 // 既定のプロンプトにあった今日の日付だけは、記事の新しさの判断に使うので入れる。
+// プロンプトは毎回違う記事で読み返されることがないので、キャッシュにも書かない（書き込みは通常の入力より割高）。
 // WebFetch を使う救済要約は、ツールの使い方の指示に頼るので既定のプロンプトのままにする。
 const plainSystemPrompt = "あなたは RSS リーダー mekiki の中で文章を処理する部品です。" +
 	"ユーザーのメッセージの指示に正確に従い、求められた出力だけを返してください。今日の日付は %s です。"
@@ -46,9 +48,9 @@ func NewCLI(path, model string) (*CLI, error) {
 // Name はログと再生ツールの応答キャッシュの鍵に使う。システムプロンプトを変えたら版を上げる。
 func (c *CLI) Name() string {
 	if c.model != "" {
-		return "cli/plain1:" + c.model
+		return "cli/plain2:" + c.model
 	}
-	return "cli/plain1"
+	return "cli/plain2"
 }
 
 func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
@@ -68,6 +70,9 @@ func (c *CLI) Complete(ctx context.Context, req Request) (Response, error) {
 			"--tools", "", "--strict-mcp-config")
 	}
 	cmd := exec.CommandContext(ctx, c.path, args...)
+	if !req.AllowWebFetch {
+		cmd.Env = append(os.Environ(), "DISABLE_PROMPT_CACHING=1")
+	}
 	// プロンプトは必ずstdinで渡す。引数だと長い本文でLinuxの単一引数長上限（128KiB）を超える
 	cmd.Stdin = strings.NewReader(req.Prompt)
 	var stdout, stderr bytes.Buffer

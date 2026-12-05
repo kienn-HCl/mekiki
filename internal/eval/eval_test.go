@@ -143,3 +143,26 @@ func TestJobs(t *testing.T) {
 		t.Error("不正な kind を受け付けた")
 	}
 }
+
+type rawJudge struct {
+	fakeBackend
+	text string
+}
+
+func (f rawJudge) Complete(ctx context.Context, req ai.Request) (ai.Response, error) {
+	if req.Stage == "judge" {
+		return ai.Response{Text: f.text, Usage: &ai.Usage{}}, nil
+	}
+	return f.fakeBackend.Complete(ctx, req)
+}
+
+// 理由の文に引用符をそのまま書いた応答でも、点数は取り出す
+func TestJudgeSalvagesScore(t *testing.T) {
+	st, _ := setup(t)
+	var calls atomic.Int32
+	r := &Runner{Store: st, tracker: ai.NewTracker()}
+	j, err := r.judge(context.Background(), rawJudge{fakeBackend{&calls}, `{"score": 3, "issue": "本文の"注目"という語を誤用"}`}, "", "本文", "要約")
+	if err != nil || j.Score != 3 {
+		t.Errorf("点数を取り出せない: %v %+v", err, j)
+	}
+}
