@@ -17,7 +17,7 @@ import (
 // タグの id は材料から決まる値で、材料に偽の閉じタグを仕込まれても区切りを偽装できない（同じ材料なら同じ値になり、
 // 再生ツールの応答キャッシュも効く）。
 
-// selectTemplate は選定の指示。候補の一覧は数万トークンになるので、先頭に置く（長い資料は先、指示は末尾）。
+// selectTemplate は選定の指示。
 const selectTemplate = `<candidates id="{id}">
 {articles}
 </candidates>
@@ -36,10 +36,8 @@ const selectTemplate = `<candidates id="{id}">
 {"indexes": [0, 5, 12]}
 `
 
-// summaryTemplate は要約の指示。記事を先、指示を後に置き、記事は XML タグで区切る。
-// 記事に書かれていないこと（意義づけ・読者への関連・助言）は書かせない。読者が原文を読むか決めるための要約なので、
-// 記事にない推測が混ざると記事の内容として誤って受け取られるため。タグの id は記事本文からの値で、
-// 本文に偽の閉じタグを仕込まれても区切りを偽装できないようにする（応答キャッシュが効くよう、同じ記事なら同じ値）。
+// summaryTemplate は要約の指示。興味・趣向は渡さない（興味に合うかは選定が判断する。要約で触れさせると、
+// 記事にない関連づけを書くため）。
 const summaryTemplate = `<article id="{id}">
 <title>{title}</title>
 <body>
@@ -60,7 +58,6 @@ const summaryTemplate = `<article id="{id}">
 `
 
 // fallbackTemplate は本文が取れなかった記事の要約の指示（WebFetch でページを取らせる）。
-// ページを読めなかったときに記事の中身を推測して書かないよう、タイトルからだと分かる形で書かせる。
 const fallbackTemplate = `<article id="{id}">
 <title>{title}</title>
 <url>{url}</url>
@@ -77,7 +74,7 @@ const fallbackTemplate = `<article id="{id}">
 - 要約文だけを、装飾のない平文で書いてください（見出し・箇条書き・太字・前置きは付けません）。
 `
 
-// overviewTemplate は今日のまとめの指示。材料の要約にない、記事同士の関係（因果や流れ）を作らせない。
+// overviewTemplate は今日のまとめの指示。
 const overviewTemplate = `<items id="{id}">
 {items}
 </items>
