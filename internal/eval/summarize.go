@@ -15,9 +15,9 @@ import (
 
 const judgeTemplate = `以下は記事の本文テキストと、その要約です。要約が本文に忠実かを採点してください。
 
-- 5: 本文の要点を正しく押さえ、本文にない事実を含まない
+- 5: 本文の要点を正しく押さえ、本文にない事実・推測・評価を含まない（本文が述べている意義や評価を「〜としている」のように本文の主張として書くのはよい）
 - 4: おおむね正しいが、重要な点の抜けや軽微な不正確さがある
-- 3: 要点の一部を誤る、または本文から読み取れない推測を含む
+- 3: 要点の一部を誤る、または本文から読み取れない推測・意義づけ・読者への助言を含む
 - 2: 重要な誤りがある
 - 1: 本文と食い違う、または無関係
 
@@ -71,7 +71,7 @@ func (r *Runner) Summarize(ctx context.Context, opt Options, report io.Writer) (
 	inputs := make([]string, len(items))
 	for i, it := range items {
 		inputs[i] = truncateRunes(it.Text, opt.MaxChars)
-		prompts[i] = digest.SummaryPrompt(it.Title, inputs[i], opt.Profile.UserMemory)
+		prompts[i] = digest.SummaryPrompt(it.Title, inputs[i])
 	}
 	fmt.Fprintf(opt.Out, "要約のやり直し: プロファイル %s、本文の記録が残る記事 %d件（%s 以降）", opt.Profile.Slug,
 		len(items), opt.Since.Format("2006-01-02"))

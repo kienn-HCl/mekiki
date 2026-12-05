@@ -417,7 +417,7 @@ func (j *job) summarizeOne(ctx context.Context, a store.Article) summaryResult {
 
 	if len([]rune(text)) >= textMinChars {
 		resp, err := j.backend.Complete(ctx, ai.Request{
-			Stage: "summarize", Prompt: SummaryPrompt(a.Title, text, j.prof.UserMemory),
+			Stage: "summarize", Prompt: SummaryPrompt(a.Title, text),
 			Timeout: SummaryTimeout,
 		})
 		j.tracker.Record("summarize", resp.Usage)
