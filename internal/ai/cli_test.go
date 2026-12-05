@@ -38,7 +38,7 @@ func TestCLIArgs(t *testing.T) {
 	// 引数を1行に1つずつ書き出す（空の引数も空行として残る）
 	script := `#!/bin/sh
 cat >/dev/null
-for a in "$@"; do printf '%s\n' "$a"; done > ` + argsFile + `
+{ for a in "$@"; do printf '%s\n' "$a"; done; printf 'ENV=%s\n' "$DISABLE_PROMPT_CACHING"; } > ` + argsFile + `
 echo '{"result":"ok","is_error":false}'
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
@@ -70,11 +70,11 @@ echo '{"result":"ok","is_error":false}'
 			sys = plain[i+1]
 		}
 	}
-	if !strings.Contains(sys, today) || !has(plain, "--tools", "") || !has(plain, "--strict-mcp-config") || has(plain, "--allowedTools") {
+	if !strings.Contains(sys, today) || !has(plain, "--tools", "") || !has(plain, "--strict-mcp-config") || has(plain, "--allowedTools") || !has(plain, "ENV=1") {
 		t.Errorf("ツールを使わない呼び出しの引数: %q", plain)
 	}
 	fetch := call(Request{Stage: "summarize_fallback", Prompt: "p", AllowWebFetch: true})
-	if !has(fetch, "--allowedTools", "WebFetch") || has(fetch, "--system-prompt") || has(fetch, "--tools") {
+	if !has(fetch, "--allowedTools", "WebFetch") || has(fetch, "--system-prompt") || has(fetch, "--tools") || has(fetch, "ENV=1") {
 		t.Errorf("救済要約の引数: %q", fetch)
 	}
 }
