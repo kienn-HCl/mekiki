@@ -170,8 +170,8 @@ func (s *Server) profileStats(r *http.Request, p config.Profile, days, keep int,
 				t.Output += u.Output
 				t.CacheRead += u.CacheRead
 				t.CacheWrite += u.CacheCreation
-				if price, ok := ai.PriceOf(u.Model); ok && u.Unknown == 0 {
-					t.CostUSD += price.Cost(u.Usage)
+				if c, ok := u.Cost(); ok {
+					t.CostUSD += c
 				} else {
 					t.CostKnown = false
 				}

@@ -371,8 +371,8 @@ LAN の情報を取らせないため。名前解決後のアドレスを接続�
 ### 7.4 使用量の記録
 
 実行ごとに段階（select / summarize / summarize_fallback / overview）別の呼び出し回数とトークン数、応答したモデルを集計し
-（`claude -p` では出力の `modelUsage` のうち出力トークンの多いモデル）、
-`runs.usage` にJSONで保存する。履歴画面では、Claudeのモデルなら定価表（`internal/ai/prices.go`）から費用を推定して出す。履歴画面・各日のページ下部・Discordに1行で表示する。例:
+（`claude -p` では出力の `modelUsage` のうち出力トークンの多いモデルと、CLIが出す費用 `total_cost_usd`）、
+`runs.usage` にJSONで保存する。履歴画面では、経路が費用を出していればそれを、なければClaudeのモデルの定価表（`internal/ai/prices.go`）から推定して出す。履歴画面・各日のページ下部・Discordに1行で表示する。例:
 `AI使用量: 選定1回・要約20回・救済要約2回・まとめ1回 / in 61,234 tok (cache 0) / out 3,456 tok`
 
 ## 8. Discord投稿（任意）

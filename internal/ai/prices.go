@@ -63,11 +63,23 @@ func (t *StageTotal) AddStage(usageJSON, stage string) {
 	}
 	t.Calls += s.Calls
 	t.Input += s.Input + s.CacheRead + s.CacheCreation
-	if p, ok := PriceOf(s.Model); ok && s.Unknown == 0 {
-		t.Cost += p.Cost(s.Usage)
+	if c, ok := s.Cost(); ok {
+		t.Cost += c
 	} else {
 		t.CostKnown = false
 	}
+}
+
+// Cost は段階の費用。経路が費用を出していればそれを、なければモデルの単価表から推定する。
+func (s *StageUsage) Cost() (float64, bool) {
+	if s.CostUSD > 0 {
+		return s.CostUSD, true
+	}
+	p, ok := PriceOf(s.Model)
+	if !ok || s.Unknown > 0 {
+		return 0, false
+	}
+	return p.Cost(s.Usage), true
 }
 
 // RunCost は runs.usage に保存したJSONから推定金額を出す。単価の分からない段階があれば ok=false。
@@ -81,12 +93,12 @@ func RunCost(usageJSON string) (usd float64, ok bool) {
 	}
 	ok = true
 	for _, s := range stages {
-		p, known := PriceOf(s.Model)
-		if !known || s.Unknown > 0 {
+		c, known := s.Cost()
+		if !known {
 			ok = false
 			continue
 		}
-		usd += p.Cost(s.Usage)
+		usd += c
 	}
 	return usd, ok
 }

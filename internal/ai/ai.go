@@ -30,6 +30,9 @@ type Usage struct {
 	CacheCreation int64  `json:"cache_creation"`
 	Unknown       int    `json:"unknown,omitempty"` // usage不明の呼び出し回数
 	Model         string `json:"model,omitempty"`   // 応答したモデル（金額の推定用。段階ごとに最後の値）
+	// CostUSD は経路自身が出した費用（claude -p の total_cost_usd。複数モデルを使った呼び出しも含めて正確）。
+	// 0 なら Model と単価表から推定する
+	CostUSD float64 `json:"cost_usd,omitempty"`
 }
 
 type Response struct {
@@ -77,6 +80,7 @@ func (t *Tracker) Record(stage string, u *Usage) {
 	s.Output += u.Output
 	s.CacheRead += u.CacheRead
 	s.CacheCreation += u.CacheCreation
+	s.CostUSD += u.CostUSD
 }
 
 func (t *Tracker) Total() StageUsage {
