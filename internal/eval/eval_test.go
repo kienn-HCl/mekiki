@@ -146,11 +146,13 @@ func TestJobs(t *testing.T) {
 
 type rawJudge struct {
 	fakeBackend
-	text string
+	text   string
+	prompt *string
 }
 
 func (f rawJudge) Complete(ctx context.Context, req ai.Request) (ai.Response, error) {
 	if req.Stage == "judge" {
+		*f.prompt = req.Prompt
 		return ai.Response{Text: f.text, Usage: &ai.Usage{}}, nil
 	}
 	return f.fakeBackend.Complete(ctx, req)
@@ -161,8 +163,13 @@ func TestJudgeSalvagesScore(t *testing.T) {
 	st, _ := setup(t)
 	var calls atomic.Int32
 	r := &Runner{Store: st, tracker: ai.NewTracker()}
-	j, err := r.judge(context.Background(), rawJudge{fakeBackend{&calls}, `{"score": 3, "issue": "本文の"注目"という語を誤用"}`}, "", "本文", "要約")
+	var prompt string
+	j, err := r.judge(context.Background(), rawJudge{fakeBackend{&calls}, `{"score": 3, "issue": "本文の"注目"という語を誤用"}`, &prompt}, "", "タイトル", "本文", "要約")
 	if err != nil || j.Score != 3 {
 		t.Errorf("点数を取り出せない: %v %+v", err, j)
+	}
+	// 要約にはタイトルも渡しているので、採点にも渡す
+	if !strings.Contains(prompt, "<title>タイトル</title>") {
+		t.Errorf("採点の指示にタイトルがない:\n%s", prompt)
 	}
 }
